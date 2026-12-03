@@ -1,0 +1,201 @@
+# RFC-001: System Architecture
+
+**Project:** HomeMesh  
+**Status:** Draft 0.1  
+**Date:** 2026-12-03  
+**Language:** C++23  
+**Platforms:** Linux Gateway, Windows Client
+
+## 1. Abstract
+
+HomeMesh is a personal, cross-platform virtual networking system. A Linux Gateway hosted on a network with a public IPv4 address provides remote Windows clients with secure access to a private home LAN and, optionally, full-tunnel Internet egress through the Gateway.
+
+The initial topology is centralized star topology. Full mesh and peer-to-peer routing are explicitly out of scope for the MVP.
+
+## 2. Goals
+
+- Securely connect authorized Windows clients to a Linux Gateway.
+- Provide access to selected home-LAN subnets.
+- Support split-tunnel and full-tunnel routing.
+- Support multiple transport implementations behind a stable interface.
+- Authenticate devices using cryptographic identities.
+- Recover from temporary network failures.
+- Keep protocol, cryptography, transport, and OS networking concerns separated.
+
+## 3. Non-goals for MVP
+
+- General-purpose commercial VPN service.
+- Dynamic full-mesh peer discovery.
+- Traffic inspection or content filtering.
+- Custom cryptographic primitives.
+- Guaranteed availability on every network.
+- A claim that any transport is impossible to identify or block.
+
+## 4. Topology
+
+```text
+Windows Client A ----\
+Windows Client B -----+---- Internet ---- Linux Gateway ---- Home LAN
+Windows Client C ----/
+```
+
+The Gateway is the central authority for client authentication, virtual addressing, forwarding, and access control.
+
+## 5. Addressing
+
+Initial proposed VPN subnet:
+
+- VPN network: `10.77.0.0/24`
+- Gateway: `10.77.0.1`
+- Clients: `10.77.0.2`, `.3`, `.4`, etc.
+
+The home LAN subnet is not yet confirmed. `192.168.1.0/24` is only an example and must be replaced with the actual LAN prefix.
+
+Address allocation must be centrally managed by the Gateway. A client must not be able to spoof another client's assigned virtual source address.
+
+## 6. Routing Modes
+
+### 6.1 Split Tunnel
+
+Route only:
+- the HomeMesh VPN subnet;
+- explicitly configured home-LAN prefixes.
+
+The client's ordinary Internet traffic continues through its local network.
+
+### 6.2 Full Tunnel
+
+Route IPv4 default traffic through the Gateway. DNS must use a resolver reachable through the tunnel. IPv6 behavior must be explicit: route IPv6 through the tunnel or block IPv6 egress while full tunnel is enabled. Do not silently allow IPv6 leakage.
+
+The Gateway performs IP forwarding and NAT for Internet egress. For home-LAN access, ensure the LAN router has a return route to the VPN subnet, or use a carefully scoped NAT rule on the Gateway.
+
+## 7. System Modules
+
+### 7.1 HMP Core
+- Protocol constants and common types.
+- Control-message definitions.
+- Device/session identifiers.
+- Version negotiation and validation.
+
+### 7.2 Crypto Engine
+- Device identity keys.
+- Peer authentication.
+- Noise handshake integration.
+- Session key derivation.
+- AEAD encryption and decryption.
+- Key lifecycle and secure-memory handling.
+
+### 7.3 Session Manager
+- Session lifecycle.
+- Handshake orchestration.
+- Session state and timers.
+- Packet-number coordination.
+- Replay protection coordination.
+- Session teardown and re-establishment.
+
+### 7.4 Transport Layer
+- UDP, TCP/TLS, QUIC and Relay adapters.
+- Asynchronous I/O.
+- Transport health and reconnect.
+- Transport selection and switching.
+
+### 7.5 Virtual Network Layer
+- Windows Wintun adapter.
+- Linux TUN adapter.
+- IP packet ingress/egress.
+- MTU and route integration.
+
+### 7.6 Gateway
+- Device authorization.
+- Virtual IP assignment.
+- Forwarding and NAT.
+- Home-LAN routing.
+- Access-control enforcement.
+
+### 7.7 Connection Manager
+Coordinates connection establishment and recovery across Session Manager and Transport Manager. It must not duplicate cryptographic or transport responsibilities.
+
+## 8. Device Registry
+
+The Gateway maintains a device registry containing at least:
+
+- Device ID.
+- Public identity key.
+- Assigned virtual IP.
+- Device name.
+- Permissions / allowed prefixes.
+- Supported protocol version.
+- Revocation status.
+
+Unknown or revoked devices must not be admitted.
+
+## 9. Technology Baseline
+
+- C++23.
+- CMake.
+- Linux and Windows.
+- libsodium for selected cryptographic primitives.
+- A separately vetted Noise Protocol Framework implementation for Noise IK.
+- standalone Asio for asynchronous networking.
+- GoogleTest for unit and integration tests.
+- Wintun on Windows and TUN on Linux.
+
+Dependency versions and licensing must be recorded in the build configuration.
+
+## 10. Repository Layout
+
+```text
+HomeMesh/
+├── CMakeLists.txt
+├── AGENTS.md
+├── README.md
+├── docs/
+├── src/
+│   ├── core/
+│   ├── crypto/
+│   ├── session/
+│   ├── transport/
+│   ├── network/
+│   ├── routing/
+│   ├── gateway/
+│   └── platform/
+│       ├── windows/
+│       └── linux/
+├── apps/
+│   ├── client/
+│   ├── gateway/
+│   └── relay/
+└── tests/
+```
+
+## 11. Development Phases
+
+1. Repository foundation and CI.
+2. Crypto Engine and protocol test vectors.
+3. UDP transport and session establishment.
+4. Linux Gateway forwarding.
+5. Windows client and Wintun integration.
+6. TCP/TLS fallback and transport recovery.
+7. Relay and optional QUIC.
+8. Security review and reliability testing.
+
+## 12. Security Principles
+
+- No custom cryptographic algorithms.
+- Authenticate peers before accepting routed traffic.
+- Validate all untrusted network input.
+- Enforce packet-size and queue limits.
+- Do not log secrets or user payloads.
+- Keep device revocation operationally possible.
+- Fail closed in full-tunnel mode when configured to prevent direct egress.
+- Treat transport availability as an empirical property, not a guarantee.
+
+## 13. Open Questions
+
+- Actual home-LAN subnet and router capabilities.
+- Static versus dynamic public IPv4 and DDNS requirement.
+- Device enrollment and revocation workflow.
+- Exact Noise library and version.
+- Session migration semantics.
+- IPv6 policy and DNS resolver design.
+- Gateway firewall and NAT implementation.
