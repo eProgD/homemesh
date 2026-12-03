@@ -3,7 +3,7 @@ use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use tokio::net::{ToSocketAddrs, UdpSocket, lookup_host};
 
-use super::MAX_FRAME_SIZE;
+use crate::protocol::MAX_FRAME_SIZE;
 
 /// UDP socket connected to one peer, carrying one frame per datagram.
 ///

@@ -2,7 +2,21 @@
 
 Personal VPN that connects Windows clients to a Linux Gateway in the home network.
 
-**Status:** early development. Only the UDP transport is implemented; there is no working VPN yet.
+**Status:** early development, there is no working VPN yet.
+
+| Module | State |
+|---|---|
+| `protocol`: frames and control messages | done |
+| `crypto`: Noise handshake and encryption | done |
+| `session`: client and Gateway sessions | done, tested in memory |
+| `transport`: UDP | client side only |
+| Gateway program, virtual interfaces, routing, Windows application | not started |
+
+## Next steps
+1. Gateway program on Linux: a UDP socket for many clients around `session::Gateway`, key storage and a device registry file.
+2. A console client that connects to it over `UdpTransport`.
+3. TUN on Linux and Wintun on Windows, with an MTU of `protocol::MAX_PACKET_SIZE`.
+4. Access to the home LAN, then full-tunnel mode (RFC-001 section 6).
 
 ## Documents
 - `docs/RFC-001-Architecture.md`: system architecture and module boundaries.

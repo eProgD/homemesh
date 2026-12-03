@@ -1,7 +1,8 @@
 use std::io::ErrorKind;
 use std::time::Duration;
 
-use homemesh::transport::{MAX_FRAME_SIZE, UdpTransport};
+use homemesh::protocol::MAX_FRAME_SIZE;
+use homemesh::transport::UdpTransport;
 use tokio::net::UdpSocket;
 use tokio::time::{sleep, timeout};
 

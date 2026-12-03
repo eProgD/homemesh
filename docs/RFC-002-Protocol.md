@@ -88,13 +88,13 @@ The Noise prologue is exactly 30 bytes:
 
 ### 4.3 Retransmission
 
-The client resends an identical Noise message until it receives a reply. The Gateway answers a repeated INIT with the stored RESP and drops a different INIT that uses an occupied Session ID.
+The client resends an identical Noise message after 1 second, doubling the delay every time. After 10 seconds it starts a new attempt with a new Session ID. `SESSION_FINISH` is resent in the same way. The Gateway answers a repeated INIT with the stored RESP and drops a different INIT that uses an occupied Session ID.
 
 Pending handshakes expire after 10 seconds. Their number is bounded; when the limit is reached, the oldest is removed.
 
 ### 4.4 Retry
 
-Under load the Gateway answers an INIT without a valid cookie with HANDSHAKE_RETRY and stores nothing. The client resends the same Noise message with the received cookie.
+Under load the Gateway answers an INIT without a valid cookie with HANDSHAKE_RETRY and stores nothing. The client includes the received cookie in its next retransmission. It does not answer a RETRY immediately, because a forged one must not cause traffic.
 
 `cookie = HMAC-SHA256(secret, Session ID || client IP (16 bytes) || client port (2 bytes))`
 
@@ -103,7 +103,7 @@ IPv4 addresses are encoded as IPv4-mapped IPv6. The secret is random and replace
 ## 5. Session Confirmation
 
 1. After the Noise handshake the client sends `SESSION_FINISH` and repeats it until it receives `SESSION_ACCEPT`.
-2. The Gateway activates the session only after a valid `SESSION_FINISH`. Until then the device's previous session is unaffected. This is mandatory because Noise IK message 1 can be replayed.
+2. The Gateway activates the session only after a valid `SESSION_FINISH`. Until then the device's previous session is unaffected. Activation discards the device's other pending handshakes, so that a late `SESSION_FINISH` of an abandoned attempt cannot take over. This is mandatory because Noise IK message 1 can be replayed.
 3. `SESSION_ACCEPT` carries the client's virtual IP address, routes and DNS settings. Data frames are sent and accepted only after it.
 
 ## 6. Encrypted Data Frames
@@ -118,7 +118,13 @@ The Packet Number is the Noise nonce counter. Noise encodes it as little-endian 
 
 The counter starts at 0 and increases by one for every frame sent. A retransmitted message gets a new Packet Number. The sender closes the session at 2^48; the counter never wraps.
 
-### 6.1 Session lifetime
+### 6.1 Health checks
+
+The client sends `PING` every 10 seconds, which also keeps NAT mappings open. The Gateway answers with `PONG`. A client that receives no authenticated frame for 30 seconds closes the session and connects again.
+
+The Gateway sends to the address from which it last received an authenticated frame of the session, so a client may change networks without a new handshake.
+
+### 6.2 Session lifetime
 
 There is no in-session rekey. The client replaces the session instead:
 - After 60 minutes it starts a new handshake while the old session keeps working.
@@ -155,6 +161,28 @@ Control payloads use Protocol Buffers. Maximum control payload: 1136 bytes, so t
 Bit 0 of Flags marks a message as mandatory. The other bits must be zero.
 
 All control messages must be versioned, length-checked, and validated. An unknown mandatory message closes the session; other unknown messages are ignored.
+
+| Type | Message | Sender | Payload |
+|---:|---|---|---|
+| 1 | SESSION_FINISH | client | empty |
+| 2 | SESSION_ACCEPT | Gateway | `SessionAccept` |
+| 3 | PING | client | empty |
+| 4 | PONG | Gateway | empty |
+
+All of them have version 1 and are mandatory. IPv4 addresses are 32-bit numbers.
+
+```proto
+message SessionAccept {
+  fixed32 virtual_ip = 1;
+  repeated Route routes = 2;
+  repeated fixed32 dns_servers = 3;
+}
+
+message Route {
+  fixed32 network = 1;
+  uint32 prefix_length = 2;
+}
+```
 
 ## 9. Data Plane
 
@@ -209,6 +237,4 @@ A version mismatch looks like a missing reply, so the client's error message sho
 
 ## 13. Open Questions
 
-1. Define the Protocol Buffers schemas of control messages.
-
-**This draft is not yet a complete interoperable wire specification.**
+1. Limit the handshake rate per client address. Cookies stop spoofed addresses, but not a flood from a real one.

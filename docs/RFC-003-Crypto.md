@@ -100,25 +100,19 @@ ChaCha20-Poly1305 as used by Noise:
 
 ## 8. Key Epoch and Rekeying
 
-Key Epoch is always 0. Instead of rekeying, the client replaces the session with a new one, as specified in RFC-002 section 6.1.
+Key Epoch is always 0. Instead of rekeying, the client replaces the session with a new one, as specified in RFC-002 section 6.2.
 
 ## 9. Other Cryptographic Operations
 
 - Random numbers come from the operating system.
 - The handshake cookie uses a vetted HMAC-SHA-256 implementation.
-- Secret buffers owned by HMP are erased when dropped.
+- Secret buffers owned by HMP are erased when dropped. `snow` 0.10.3 does not erase its own copies of keys.
 
 ## 10. Error Handling
 
 Use `Result` for recoverable failures.
 
-Errors should distinguish:
-- invalid key material;
-- authentication failure;
-- malformed input;
-- unsupported operation;
-- initialization failure;
-- resource failure.
+Invalid data from the network is dropped without an error, whatever the reason (RFC-002 section 12).
 
 Do not expose secret-dependent details in logs or remote error messages.
 

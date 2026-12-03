@@ -190,6 +190,5 @@ Modules are created when they are implemented. Platform-specific code lives in t
 
 - Actual home-LAN subnet and router capabilities.
 - Static versus dynamic public IPv4 and DDNS requirement.
-- Session migration semantics.
 - DNS resolver design.
 - Gateway firewall and NAT implementation.

@@ -348,8 +348,7 @@ Use Linux `tc netem` to simulate:
 
 1. Which QUIC library will be selected?
 2. How will path MTU be discovered and updated?
-3. Which health-check message and timeout policy will be used?
-4. Is simultaneous multi-transport operation required?
-5. Will Relay be included in MVP or added after direct connectivity testing?
+3. Is simultaneous multi-transport operation required?
+4. Will Relay be included in MVP or added after direct connectivity testing?
 
 **End of RFC-004 — Draft 0.1**
