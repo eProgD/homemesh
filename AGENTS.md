@@ -11,13 +11,13 @@ Primary architecture:
 - Private virtual network: 10.77.0.0/24.
 - Access to home LAN and full-tunnel internet routing.
 
-Primary language: C++23.
+Primary language: Rust.
 
 Platforms:
 - Windows
 - Linux
 
-Build system: CMake.
+Build system: Cargo.
 
 ## 2. Architecture
 
@@ -38,22 +38,16 @@ Read the relevant RFC documents in `docs/` before modifying architecture or impl
 - Do not combine independent modules without explicit justification.
 - Do not duplicate cryptographic functionality.
 - Do not implement custom cryptographic primitives.
-- Use libsodium for approved cryptographic primitives.
-- Use a vetted Noise Protocol implementation for Noise IK.
+- Use the `snow` crate for Noise IK and traffic encryption.
 - Keep transport independent of cryptographic implementation.
 - Use asynchronous I/O for networking.
-- Use explicit ownership and lifetime management.
 - Avoid unbounded queues and buffers.
-- Use RAII.
-- Prefer `std::expected` for recoverable errors.
+- Return `Result` for recoverable errors. Do not panic on network input.
 
 ## 4. Coding Standards
 
-- C++23.
-- Modern C++ practices.
-- Clear separation of headers and implementation files.
-- Prefer composition over inheritance where appropriate.
-- Use namespaces under `hmp::`.
+- Idiomatic Rust, formatted with `rustfmt`.
+- Avoid `unsafe`; justify it in a comment where it is required.
 - Avoid unnecessary dependencies.
 - Keep public APIs minimal.
 - Document non-obvious design decisions.
@@ -84,11 +78,9 @@ Before implementing a feature:
 
 After implementation:
 
-1. Build the affected targets.
-2. Run relevant unit tests.
-3. Run integration tests when available.
-4. Check for memory and concurrency issues.
-5. Summarize changed files and test results.
+1. Run `cargo test`.
+2. Check for concurrency issues.
+3. Summarize changed files and test results.
 
 Do not silently change established protocol formats or cryptographic behavior.
 

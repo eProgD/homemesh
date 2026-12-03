@@ -3,7 +3,7 @@
 **Project:** HomeMesh  
 **Status:** Draft 0.1  
 **Date:** 2026-12-03  
-**Language:** C++23
+**Language:** Rust
 
 ## 1. Abstract
 
@@ -38,9 +38,7 @@ The same HMP frame format is used over all transports. Changing transport must n
 
 ### 2.3 Async I/O
 
-Use standalone Asio for asynchronous TCP/UDP I/O. Use `asio::strand` or equivalent serialized execution for mutable transport-manager state.
-
-QUIC is implemented through a separately selected QUIC library.
+Use Tokio for asynchronous I/O. QUIC is implemented through a separately selected QUIC library.
 
 ## 3. Architecture
 
@@ -64,133 +62,22 @@ QUIC is implemented through a separately selected QUIC library.
 
 ## 4. Common Types
 
-Illustrative C++23 API:
-
-```cpp
-namespace hmp::transport {
-
-enum class TransportType {
-    Udp, TcpTls, Quic, Relay
-};
-
-enum class TransportState {
-    Idle, Starting, Connecting, Connected,
-    Degraded, Closing, Closed, Failed
-};
-
-enum class TransportError {
-    None, NetworkUnreachable, ConnectionRefused,
-    ConnectionTimeout, ConnectionReset,
-    TlsHandshakeFailed, AuthenticationFailed,
-    MessageTooLarge, QueueFull, IoError,
-    Cancelled, ProtocolError
-};
-
-using Buffer = std::vector<std::byte>;
-using SharedBuffer = std::shared_ptr<const Buffer>;
-
-struct Endpoint {
-    std::string host;
-    std::uint16_t port;
-};
-
-struct ReceivedFrame {
-    SharedBuffer data;
-    TransportType transport;
-    std::chrono::steady_clock::time_point receivedAt;
-};
-
-struct TransportCapabilities {
-    bool datagram;
-    bool reliableDelivery;
-    bool orderedDelivery;
-    bool supportsMigration;
-    std::size_t maxPayloadSize;
-};
-
-}
-```
-
-The final API must define callback threading, cancellation, object lifetime, and whether callbacks may be invoked inline. An asynchronous send must retain ownership of its buffer until completion.
+Frames are opaque byte slices. `MAX_FRAME_SIZE` is 1200 bytes on every transport (RFC-002 section 10). Errors are reported as `std::io::Error`.
 
 ## 5. Interfaces
 
-### 5.1 Base interface
+Every transport provides the same operations:
 
-```cpp
-namespace hmp::transport {
+| Operation | Meaning |
+|---|---|
+| `connect(remote)` | Completes when the transport is ready. For UDP this does not mean that the peer is reachable. |
+| `send(&self, frame)` | Sends one frame. Rejects empty and oversized frames. |
+| `recv(&self)` | Returns the next frame. |
+| drop | Closes the transport. |
 
-class ITransport {
-public:
-    virtual ~ITransport() = default;
-    virtual TransportType type() const noexcept = 0;
-    virtual TransportState state() const noexcept = 0;
-    virtual TransportCapabilities capabilities() const noexcept = 0;
-    virtual void close() noexcept = 0;
-};
+`send` and `recv` may run concurrently. Any pending operation is cancelled by dropping its future.
 
-}
-```
-
-### 5.2 Datagram interface
-
-```cpp
-namespace hmp::transport {
-
-class IDatagramTransport : public ITransport {
-public:
-    using StartHandler = std::function<void(
-        std::expected<void, TransportError>)>;
-
-    using ReceiveHandler = std::function<void(
-        std::expected<ReceivedFrame, TransportError>)>;
-
-    using SendHandler = std::function<void(
-        std::expected<void, TransportError>)>;
-
-    virtual void asyncStart(StartHandler handler) = 0;
-    virtual void asyncSend(SharedBuffer frame, SendHandler handler) = 0;
-    virtual void asyncReceive(ReceiveHandler handler) = 0;
-};
-
-}
-```
-
-UDP preserves datagram boundaries. One HMP frame is carried in one datagram.
-
-`asyncStart` completes its handler exactly once: with success when the transport is ready to send and receive, or with an error if starting fails or is cancelled. For UDP, success does not mean the peer is reachable.
-
-### 5.3 Stream interface
-
-```cpp
-namespace hmp::transport {
-
-class IStreamTransport : public ITransport {
-public:
-    using ConnectHandler = std::function<void(
-        std::expected<void, TransportError>)>;
-
-    using ReceiveHandler = std::function<void(
-        std::expected<ReceivedFrame, TransportError>)>;
-
-    using SendHandler = std::function<void(
-        std::expected<void, TransportError>)>;
-
-    virtual void asyncConnect(
-        const Endpoint& endpoint,
-        ConnectHandler handler) = 0;
-
-    virtual void asyncSend(
-        SharedBuffer frame,
-        SendHandler handler) = 0;
-
-    virtual void asyncReceive(ReceiveHandler handler) = 0;
-};
-
-}
-```
-
-TCP is a byte stream. Implementations must not assume one socket read equals one HMP frame.
+UDP preserves datagram boundaries: one HMP frame is carried in one datagram. TCP is a byte stream, so implementations must not assume that one socket read equals one HMP frame.
 
 ## 6. UDP Transport
 
@@ -211,9 +98,9 @@ ICMP unreachable errors reported on the socket while receiving do not close UDP 
 
 UDP Transport forwards HMP frames without changing them. It does not invent a separate reliable-delivery protocol.
 
-Initial conservative target datagram size: 1200 bytes, including HMP framing and authentication overhead. This is a starting point, not a universal path-MTU guarantee.
+The 1200-byte limit is a conservative starting point, not a universal path-MTU guarantee.
 
-No HMP-level fragmentation in MVP. Enforce configured maximum datagram size and handle oversized frames explicitly.
+No HMP-level fragmentation in MVP. Sending an oversized frame is an error. Empty and oversized incoming datagrams are dropped.
 
 ## 7. TCP/TLS Transport
 
@@ -238,7 +125,7 @@ Use a four-byte unsigned Big Endian length prefix:
 +----------------------+----------------------+
 ```
 
-The length excludes the prefix and includes the complete HMP frame. Enforce a maximum consistent with the HMP header's Body Length and Header Length fields. Reject malformed or oversized frames before allocating their full buffers.
+The length excludes the prefix and includes the complete HMP frame. Enforce `MAX_FRAME_SIZE`. Reject malformed or oversized frames before allocating their full buffers.
 
 ## 8. QUIC Transport
 
@@ -250,7 +137,7 @@ QUIC does not replace HMP authentication or HMP session keys.
 
 Select a library after evaluating:
 - Windows and Linux support;
-- C++ API quality;
+- Rust API quality;
 - QUIC Datagram support;
 - license;
 - maintenance and security history;
@@ -368,7 +255,7 @@ All values must be configurable.
 
 ## 13. Backpressure and Resource Limits
 
-All transports must use bounded send and receive queues.
+All queues must be bounded. UDP Transport has no queue of its own: `send` waits until the socket accepts the frame, and the operating system drops incoming datagrams that do not fit in the socket buffer.
 
 Enforce:
 - maximum frame size;
@@ -377,36 +264,29 @@ Enforce:
 - maximum concurrent operations;
 - cancellation and shutdown behavior.
 
-Return `QueueFull` or an equivalent explicit error when capacity is exhausted. Never allow unbounded buffer growth.
+When a queue is full, wait or return an explicit error. Never allow unbounded buffer growth.
 
 ## 14. Technology Stack
 
 | Component | Technology |
 |---|---|
-| Language | C++23 |
-| Build | CMake |
-| Async I/O | standalone Asio |
-| TLS | OpenSSL via Asio SSL |
+| Language | Rust |
+| Build and tests | Cargo |
+| Async I/O | Tokio |
+| TLS | rustls |
 | QUIC | separately selected library |
-| Tests | GoogleTest |
 | Diagnostics | structured, secret-free logs |
-| Sanitizers | ASAN, UBSAN, TSAN where supported |
 
 ## 15. Repository Layout
 
 ```text
 src/transport/
-├── interfaces/
-│   ├── ITransport.hpp
-│   ├── IDatagramTransport.hpp
-│   ├── IStreamTransport.hpp
-│   ├── TransportTypes.hpp
-│   └── TransportError.hpp
-├── udp/
-├── tcp/
-├── quic/
-├── relay/
-└── manager/
+├── mod.rs
+├── udp.rs
+├── tcp.rs
+├── quic.rs
+├── relay.rs
+└── manager.rs
 ```
 
 ## 16. Testing
@@ -457,21 +337,19 @@ Use Linux `tc netem` to simulate:
 
 ## 18. Implementation Roadmap
 
-1. Common interfaces and Asio integration.
-2. UDP transport and unit tests.
-3. TCP/TLS framing and certificate validation.
-4. Transport health, reconnect, and failover.
-5. Relay server and client adapter.
-6. QUIC library evaluation and implementation.
-7. Cross-platform integration and fault-injection tests.
+1. UDP transport and tests.
+2. TCP/TLS framing and certificate validation.
+3. Transport health, reconnect, and failover.
+4. Relay server and client adapter.
+5. QUIC library evaluation and implementation.
+6. Cross-platform integration and fault-injection tests.
 
 ## 19. Open Questions
 
 1. Which QUIC library will be selected?
-2. What is the final maximum HMP frame size?
-3. How will path MTU be discovered and updated?
-4. Which health-check message and timeout policy will be used?
-5. Is simultaneous multi-transport operation required?
-6. Will Relay be included in MVP or added after direct connectivity testing?
+2. How will path MTU be discovered and updated?
+3. Which health-check message and timeout policy will be used?
+4. Is simultaneous multi-transport operation required?
+5. Will Relay be included in MVP or added after direct connectivity testing?
 
 **End of RFC-004 — Draft 0.1**

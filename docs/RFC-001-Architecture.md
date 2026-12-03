@@ -3,7 +3,7 @@
 **Project:** HomeMesh  
 **Status:** Draft 0.1  
 **Date:** 2026-12-03  
-**Language:** C++23  
+**Language:** Rust  
 **Platforms:** Linux Gateway, Windows Client
 
 ## 1. Abstract
@@ -65,7 +65,7 @@ The client's ordinary Internet traffic continues through its local network.
 
 ### 6.2 Full Tunnel
 
-Route IPv4 default traffic through the Gateway. DNS must use a resolver reachable through the tunnel. IPv6 behavior must be explicit: route IPv6 through the tunnel or block IPv6 egress while full tunnel is enabled. Do not silently allow IPv6 leakage.
+Route IPv4 default traffic through the Gateway. DNS must use a resolver reachable through the tunnel. IPv6 behavior must be explicit: route IPv6 through the tunnel or block IPv6 egress while full tunnel is enabled. Do not silently allow IPv6 leakage. The first version carries IPv4 only (RFC-002 section 10), so it blocks IPv6 egress in full-tunnel mode.
 
 The Gateway performs IP forwarding and NAT for Internet egress. For home-LAN access, ensure the LAN router has a return route to the VPN subnet, or use a carefully scoped NAT rule on the Gateway.
 
@@ -131,42 +131,38 @@ Unknown or revoked devices must not be admitted.
 
 ## 9. Technology Baseline
 
-- C++23.
-- CMake.
+- Rust, built with Cargo.
 - Linux and Windows.
-- libsodium for selected cryptographic primitives.
-- A separately vetted Noise Protocol Framework implementation for Noise IK.
-- standalone Asio for asynchronous networking.
-- GoogleTest for unit and integration tests.
+- `snow` for Noise IK and traffic encryption (RFC-003).
+- Tokio for asynchronous networking.
 - Wintun on Windows and TUN on Linux.
 
-Dependency versions and licensing must be recorded in the build configuration.
+Dependency versions are pinned in `Cargo.lock`. Licenses must be checked before adding a dependency.
 
 ## 10. Repository Layout
 
 ```text
 HomeMesh/
-├── CMakeLists.txt
+├── Cargo.toml
 ├── AGENTS.md
 ├── README.md
 ├── docs/
 ├── src/
-│   ├── core/
+│   ├── lib.rs
+│   ├── protocol/
 │   ├── crypto/
 │   ├── session/
 │   ├── transport/
 │   ├── network/
-│   ├── routing/
 │   ├── gateway/
-│   └── platform/
-│       ├── windows/
-│       └── linux/
-├── apps/
-│   ├── client/
-│   ├── gateway/
-│   └── relay/
+│   └── bin/
+│       ├── client.rs
+│       ├── gateway.rs
+│       └── relay.rs
 └── tests/
 ```
+
+Modules are created when they are implemented. Platform-specific code lives in the module that needs it.
 
 ## 11. Development Phases
 
@@ -194,8 +190,6 @@ HomeMesh/
 
 - Actual home-LAN subnet and router capabilities.
 - Static versus dynamic public IPv4 and DDNS requirement.
-- Device enrollment and revocation workflow.
-- Exact Noise library and version.
 - Session migration semantics.
-- IPv6 policy and DNS resolver design.
+- DNS resolver design.
 - Gateway firewall and NAT implementation.
