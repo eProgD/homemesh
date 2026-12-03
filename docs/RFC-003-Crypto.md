@@ -47,6 +47,7 @@ Each device has a long-term static identity key pair.
 
 ### Procedures
 - **Enrollment:** the client generates its key on first start and shows the public part. The administrator adds it to the Gateway registry. The Gateway public key is copied to the client configuration manually.
+- **Key format:** public keys are shown and stored as 64 hexadecimal digits.
 - **Revocation:** the device is marked revoked and its sessions are closed immediately.
 - **Client key rotation:** add the new key, then revoke the old one.
 - **Gateway key rotation:** during the transition the client holds two trusted keys and tries them in turn.

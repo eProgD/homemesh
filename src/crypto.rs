@@ -11,6 +11,22 @@ pub const NOISE_PROTOCOL: &str = "Noise_IK_25519_ChaChaPoly_SHA256";
 
 pub type PublicKey = [u8; 32];
 
+/// Text form of a public key for configuration files: 64 hexadecimal digits.
+pub fn encode_key(key: &PublicKey) -> String {
+    key.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+pub fn decode_key(text: &str) -> Option<PublicKey> {
+    if text.len() != 64 || !text.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut key = PublicKey::default();
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(key)
+}
+
 /// Long-term identity of a device.
 #[derive(Clone)]
 pub struct Keypair {

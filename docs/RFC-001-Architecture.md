@@ -156,7 +156,7 @@ HomeMesh/
 │   ├── network/
 │   ├── gateway/
 │   └── bin/
-│       ├── client.rs
+│       ├── client/
 │       ├── gateway.rs
 │       └── relay.rs
 └── tests/

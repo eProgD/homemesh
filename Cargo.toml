@@ -10,7 +10,7 @@ getrandom = "0.4"
 hmac = "0.13"
 prost = "0.14"
 sha2 = "0.11"
-tokio = { version = "1", features = ["net"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "time"] }
 zeroize = "1"
 
 # Pinned: see RFC-003 section 2 before changing the version.
@@ -26,5 +26,13 @@ features = [
     "use-sha2",
 ]
 
+[target.'cfg(windows)'.dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61"
+features = ["Win32_Foundation", "Win32_Security_Cryptography"]
+
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "time"] }
+tokio = { version = "1", features = ["sync"] }

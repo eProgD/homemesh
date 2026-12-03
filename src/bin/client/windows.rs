@@ -1,0 +1,80 @@
+use std::error::Error;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::{env, fs};
+
+use homemesh::client::{Event, run};
+use homemesh::crypto::{decode_key, encode_key};
+use homemesh::session::Client;
+use serde::Deserialize;
+
+use crate::identity;
+
+const CONFIG_TEMPLATE: &str = "\
+# Address of the HomeMesh Gateway.
+gateway = \"vpn.example.com:51900\"
+# Public key of the Gateway, 64 hexadecimal digits.
+gateway_key = \"\"
+";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Config {
+    gateway: String,
+    gateway_key: String,
+}
+
+pub fn main() -> ExitCode {
+    match start() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn start() -> Result<(), Box<dyn Error>> {
+    let directory = match env::args_os().nth(1) {
+        Some(directory) => PathBuf::from(directory),
+        None => PathBuf::from(env::var_os("APPDATA").ok_or("APPDATA is not set")?).join("HomeMesh"),
+    };
+    fs::create_dir_all(&directory)?;
+
+    let keys = identity::load_or_create(&directory.join("identity.key"))?;
+    println!("Public key of this device: {}", encode_key(&keys.public));
+
+    let config = load_config(&directory.join("client.toml"))?;
+    let gateway_key = decode_key(&config.gateway_key)
+        .ok_or("gateway_key in client.toml must be 64 hexadecimal digits")?;
+
+    println!("Connecting to {}", config.gateway);
+    let session = Client::new(keys, gateway_key);
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(run(&config.gateway, session, report));
+    Ok(())
+}
+
+fn load_config(path: &Path) -> Result<Config, Box<dyn Error>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(toml::from_str(&text)?),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            fs::write(path, CONFIG_TEMPLATE)?;
+            Err(format!("fill in {} and start the client again", path.display()).into())
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn report(event: Event) {
+    match event {
+        Event::Connected(config) => println!("Connected, virtual IP {}", config.virtual_ip),
+        Event::Disconnected => println!("Connection lost, reconnecting"),
+        Event::Error(error) => println!("Network error: {error}"),
+        // There is no virtual interface yet.
+        Event::Packet(_) => {}
+    }
+}

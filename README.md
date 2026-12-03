@@ -10,13 +10,13 @@ Personal VPN that connects Windows clients to a Linux Gateway in the home networ
 | `crypto`: Noise handshake and encryption | done |
 | `session`: client and Gateway sessions | done, tested in memory |
 | `transport`: UDP | client side only |
-| Gateway program, virtual interfaces, routing, Windows application | not started |
+| `client`: console program for Windows | connects, carries no traffic yet |
+| Gateway program, virtual interfaces, routing, Windows service | not started |
 
 ## Next steps
 1. Gateway program on Linux: a UDP socket for many clients around `session::Gateway`, key storage and a device registry file.
-2. A console client that connects to it over `UdpTransport`.
-3. TUN on Linux and Wintun on Windows, with an MTU of `protocol::MAX_PACKET_SIZE`.
-4. Access to the home LAN, then full-tunnel mode (RFC-001 section 6).
+2. TUN on Linux and Wintun on Windows, with an MTU of `protocol::MAX_PACKET_SIZE`.
+3. Access to the home LAN, then full-tunnel mode (RFC-001 section 6).
 
 ## Documents
 - `docs/RFC-001-Architecture.md`: system architecture and module boundaries.
@@ -34,3 +34,11 @@ Requires Rust 1.87 or later.
 ```sh
 cargo test
 ```
+
+## Windows client
+
+```sh
+cargo run --bin client
+```
+
+The first start creates the device key and `%APPDATA%\HomeMesh\client.toml`. Put the Gateway address and public key there, and add the device key that the client prints to the Gateway registry. Another settings directory can be passed as an argument.
