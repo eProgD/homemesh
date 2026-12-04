@@ -9,7 +9,11 @@ use homemesh::crypto::{decode_key, encode_key};
 use homemesh::session::Client;
 use serde::Deserialize;
 
+use crate::adapter::Adapter;
 use crate::identity;
+
+/// The VPN network is 10.77.0.0/24 (RFC-001 section 5).
+const VPN_PREFIX_LENGTH: u8 = 24;
 
 const CONFIG_TEMPLATE: &str = "\
 # Address of the HomeMesh Gateway.
@@ -49,12 +53,19 @@ fn start() -> Result<(), Box<dyn Error>> {
     let gateway_key = decode_key(&config.gateway_key)
         .ok_or("gateway_key in client.toml must be 64 hexadecimal digits")?;
 
+    let (mut adapter, packets) = Adapter::create().map_err(|error| match error.kind() {
+        ErrorKind::PermissionDenied => "run the client as administrator".to_string(),
+        _ => format!("cannot create the virtual interface: {error}"),
+    })?;
+
     println!("Connecting to {}", config.gateway);
     let session = Client::new(keys, gateway_key);
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
-        .block_on(run(&config.gateway, session, report));
+        .block_on(run(&config.gateway, session, packets, |event| {
+            handle(event, &mut adapter)
+        }));
     Ok(())
 }
 
@@ -69,12 +80,16 @@ fn load_config(path: &Path) -> Result<Config, Box<dyn Error>> {
     }
 }
 
-fn report(event: Event) {
+fn handle(event: Event, adapter: &mut Adapter) {
     match event {
-        Event::Connected(config) => println!("Connected, virtual IP {}", config.virtual_ip),
+        Event::Connected(config) => {
+            println!("Connected, virtual IP {}", config.virtual_ip);
+            if let Err(error) = adapter.set_address(config.virtual_ip, VPN_PREFIX_LENGTH) {
+                eprintln!("Cannot set the address of the virtual interface: {error}");
+            }
+        }
         Event::Disconnected => println!("Connection lost, reconnecting"),
         Event::Error(error) => println!("Network error: {error}"),
-        // There is no virtual interface yet.
-        Event::Packet(_) => {}
+        Event::Packet(packet) => adapter.deliver(&packet),
     }
 }

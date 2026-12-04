@@ -10,12 +10,12 @@ Personal VPN that connects Windows clients to a Linux Gateway in the home networ
 | `crypto`: Noise handshake and encryption | done |
 | `session`: client and Gateway sessions | done, tested in memory |
 | `transport`: UDP | client side only |
-| `client`: console program for Windows | connects, carries no traffic yet |
-| Gateway program, virtual interfaces, routing, Windows service | not started |
+| `client`: console program for Windows | works with a test Gateway on the same computer |
+| Gateway program, TUN on Linux, routing, Windows service | not started |
 
 ## Next steps
 1. Gateway program on Linux: a UDP socket for many clients around `session::Gateway`, key storage and a device registry file.
-2. TUN on Linux and Wintun on Windows, with an MTU of `protocol::MAX_PACKET_SIZE`.
+2. TUN on Linux, with an MTU of `protocol::MAX_PACKET_SIZE`.
 3. Access to the home LAN, then full-tunnel mode (RFC-001 section 6).
 
 ## Documents
@@ -37,8 +37,16 @@ cargo test
 
 ## Windows client
 
+The client needs `wintun.dll` next to `client.exe` (in `target/debug` after a build). Take the `amd64` file from the archive on [wintun.net](https://www.wintun.net). Run the client as administrator:
+
 ```sh
 cargo run --bin client
 ```
 
 The first start creates the device key and `%APPDATA%\HomeMesh\client.toml`. Put the Gateway address and public key there, and add the device key that the client prints to the Gateway registry. Another settings directory can be passed as an argument.
+
+To test the client without a real Gateway, start one on the same computer. It prints the settings for `client.toml` and answers `ping 10.77.0.1`:
+
+```sh
+cargo run --example test_gateway -- <device public key>
+```

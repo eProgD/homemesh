@@ -3,6 +3,7 @@
 use std::io;
 use std::time::{Duration, Instant};
 
+use tokio::sync::mpsc::Receiver;
 use tokio::time::{MissedTickBehavior, interval, sleep};
 
 use crate::protocol::SessionConfig;
@@ -24,11 +25,18 @@ pub enum Event {
 }
 
 /// Keeps the session connected to `gateway` (`host:port`) until the future is dropped.
-pub async fn run(gateway: &str, mut session: Client, mut on_event: impl FnMut(Event)) {
+///
+/// `packets` are the IP packets to send. They are dropped while there is no session.
+pub async fn run(
+    gateway: &str,
+    mut session: Client,
+    mut packets: Receiver<Vec<u8>>,
+    mut on_event: impl FnMut(Event),
+) {
     loop {
         // A new socket every time: the Gateway's address or the local network may have changed.
         let result = match UdpTransport::connect(gateway).await {
-            Ok(transport) => exchange(&transport, &mut session, &mut on_event).await,
+            Ok(transport) => exchange(&transport, &mut session, &mut packets, &mut on_event).await,
             Err(error) => Err(error),
         };
         if let Err(error) = result {
@@ -42,6 +50,7 @@ pub async fn run(gateway: &str, mut session: Client, mut on_event: impl FnMut(Ev
 async fn exchange(
     transport: &UdpTransport,
     session: &mut Client,
+    packets: &mut Receiver<Vec<u8>>,
     on_event: &mut impl FnMut(Event),
 ) -> io::Result<()> {
     let give_up = Instant::now() + HANDSHAKE_TIMEOUT;
@@ -65,6 +74,11 @@ async fn exchange(
         }
         tokio::select! {
             _ = timer.tick() => {}
+            Some(packet) = packets.recv() => {
+                if let Some(frame) = session.send(&packet) {
+                    let _ = transport.send(&frame).await;
+                }
+            }
             datagram = transport.recv() => match session.handle(Instant::now(), &datagram?) {
                 Some(ClientEvent::Connected(config)) => on_event(Event::Connected(config)),
                 Some(ClientEvent::Packet(packet)) => on_event(Event::Packet(packet)),

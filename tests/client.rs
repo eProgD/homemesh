@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 use tokio::time::{sleep, timeout};
 
 #[tokio::test]
-async fn connects_to_a_gateway_that_starts_later() {
+async fn carries_packets_through_a_gateway_that_starts_later() {
     let (gateway_keys, client_keys) = (Keypair::generate(), Keypair::generate());
     let config = SessionConfig {
         virtual_ip: Ipv4Addr::new(10, 77, 0, 2),
@@ -33,22 +33,40 @@ async fn connects_to_a_gateway_that_starts_later() {
         let mut buffer = [0; 2000];
         loop {
             let (size, from) = socket.recv_from(&mut buffer).await.unwrap();
-            let event = gateway.handle(Instant::now(), from, &buffer[..size]);
-            if let Some(GatewayEvent::Reply(reply)) = event {
-                socket.send_to(&reply, from).await.unwrap();
-            }
+            let now = Instant::now();
+            let reply = match gateway.handle(now, from, &buffer[..size]) {
+                Some(GatewayEvent::Reply(reply)) => reply,
+                // The packet is addressed to the client itself, so it comes back.
+                Some(GatewayEvent::Packet(packet)) => gateway.send(now, &packet).unwrap().1,
+                None => continue,
+            };
+            socket.send_to(&reply, from).await.unwrap();
         }
     };
     let (sender, mut events) = mpsc::unbounded_channel();
     let target = address.to_string();
-    let client = run(&target, session, move |event| sender.send(event).unwrap());
+    let (outgoing, packets) = mpsc::channel(1);
+    let client = run(&target, session, packets, |event| {
+        sender.send(event).unwrap()
+    });
 
-    let event = tokio::select! {
-        event = timeout(Duration::from_secs(10), events.recv()) => event.unwrap().unwrap(),
-        _ = client => unreachable!(),
-        () = serve => unreachable!(),
+    let scenario = async {
+        let event = events.recv().await.unwrap();
+        assert!(matches!(event, Event::Connected(received) if received == config));
+
+        let mut packet = vec![0; 100];
+        packet[0] = 0x45;
+        packet[12..16].copy_from_slice(&config.virtual_ip.octets());
+        packet[16..20].copy_from_slice(&config.virtual_ip.octets());
+        outgoing.send(packet.clone()).await.unwrap();
+        let event = events.recv().await.unwrap();
+        assert!(matches!(event, Event::Packet(received) if received == packet));
     };
-    assert!(matches!(event, Event::Connected(received) if received == config));
+    tokio::select! {
+        result = timeout(Duration::from_secs(10), scenario) => result.unwrap(),
+        () = client => unreachable!(),
+        _ = serve => unreachable!(),
+    }
 }
 
 #[test]

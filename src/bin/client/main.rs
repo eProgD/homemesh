@@ -1,6 +1,8 @@
 //! Console client for Windows.
 
 #[cfg(windows)]
+mod adapter;
+#[cfg(windows)]
 mod identity;
 #[cfg(windows)]
 mod windows;

@@ -135,7 +135,7 @@ Unknown or revoked devices must not be admitted.
 - Linux and Windows.
 - `snow` for Noise IK and traffic encryption (RFC-003).
 - Tokio for asynchronous networking.
-- Wintun on Windows and TUN on Linux.
+- Wintun on Windows and TUN on Linux, through `tun-rs`.
 
 Dependency versions are pinned in `Cargo.lock`. Licenses must be checked before adding a dependency.
 
@@ -162,7 +162,7 @@ HomeMesh/
 └── tests/
 ```
 
-Modules are created when they are implemented. Platform-specific code lives in the module that needs it.
+Modules are created when they are implemented. Platform-specific code lives in the module that needs it: the Wintun interface is in `bin/client/`.
 
 ## 11. Development Phases
 
