@@ -45,6 +45,17 @@ cargo run --bin client
 
 The first start creates the device key and `%APPDATA%\HomeMesh\client.toml`. Put the Gateway address and public key there, and add the device key that the client prints to the Gateway registry. Another settings directory can be passed as an argument.
 
+### Installer
+
+Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php), and `wintun.dll` with its `LICENSE.txt` in `third_party/wintun`. The result is `target/HomeMesh-Setup.exe`:
+
+```sh
+cargo build --release --bin client
+ISCC installer/homemesh.iss
+```
+
+### Test Gateway
+
 To test the client without a real Gateway, start one on the same computer. It prints the settings for `client.toml` and answers `ping 10.77.0.1`:
 
 ```sh

@@ -147,6 +147,8 @@ HomeMesh/
 ├── AGENTS.md
 ├── README.md
 ├── docs/
+├── examples/
+├── installer/
 ├── src/
 │   ├── lib.rs
 │   ├── protocol/
