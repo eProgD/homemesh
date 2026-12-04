@@ -24,6 +24,7 @@ Personal VPN that connects Windows clients to a Linux Gateway in the home networ
 - `docs/RFC-003-Crypto.md`: cryptographic architecture and key management.
 - `docs/RFC-004-Transport.md`: transport abstractions and failover.
 - `docs/PROPOSAL-001-Protocol-Decisions.md`: why the protocol decisions were made (in Russian).
+- `docs/GATEWAY-SETUP.md`: preparing a Raspberry Pi and a Mac for Gateway development (in Russian).
 
 All RFCs are Draft 0.1. Obtain an independent cryptographic and protocol review before deploying outside a controlled test environment.
 
