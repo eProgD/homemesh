@@ -2,4 +2,4 @@
 
 mod udp;
 
-pub use udp::UdpTransport;
+pub use udp::{UdpServer, UdpTransport};

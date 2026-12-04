@@ -188,7 +188,7 @@ message Route {
 
 The data plane carries raw IPv4 packets. IPv6 is not supported in this version (section 10).
 
-The Gateway validates that a client's inner source address matches its assigned virtual address and permitted prefixes.
+The Gateway validates that a client's inner source address matches its assigned virtual address, and that the destination is the Gateway itself or belongs to the routes sent to that client.
 
 Malformed, oversized, or unauthorized packets are dropped.
 

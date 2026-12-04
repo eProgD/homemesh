@@ -9,8 +9,10 @@ publish = false
 getrandom = "0.4"
 hmac = "0.13"
 prost = "0.14"
+serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+toml = "1"
 zeroize = "1"
 
 # Pinned: see RFC-003 section 2 before changing the version.
@@ -26,9 +28,7 @@ features = [
     "use-sha2",
 ]
 
-[target.'cfg(windows)'.dependencies]
-serde = { version = "1", features = ["derive"] }
-toml = "1"
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 # Newer versions require Rust 1.88.
 tun-rs = { version = "~2.7.8", default-features = false }
 

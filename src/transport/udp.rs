@@ -37,12 +37,7 @@ impl UdpTransport {
 
     /// An error concerns this frame only; the transport stays usable.
     pub async fn send(&self, frame: &[u8]) -> io::Result<()> {
-        if frame.is_empty() || frame.len() > MAX_FRAME_SIZE {
-            return Err(io::Error::new(
-                ErrorKind::InvalidInput,
-                "invalid frame size",
-            ));
-        }
+        check_size(frame)?;
         self.socket.send(frame).await.map(drop)
     }
 
@@ -62,6 +57,54 @@ impl UdpTransport {
             }
         }
     }
+}
+
+/// UDP socket of the Gateway, shared by all clients. One datagram carries one frame.
+pub struct UdpServer {
+    socket: UdpSocket,
+}
+
+impl UdpServer {
+    pub async fn bind(address: SocketAddr) -> io::Result<Self> {
+        let socket = UdpSocket::bind(address).await?;
+        Ok(Self { socket })
+    }
+
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.socket.local_addr()
+    }
+
+    /// An error concerns this frame only; the server stays usable.
+    pub async fn send(&self, frame: &[u8], to: SocketAddr) -> io::Result<()> {
+        check_size(frame)?;
+        self.socket.send_to(frame, to).await.map(drop)
+    }
+
+    /// Waits for the next frame, skipping empty and oversized datagrams.
+    pub async fn recv(&self) -> io::Result<(Vec<u8>, SocketAddr)> {
+        let mut frame = vec![0; MAX_FRAME_SIZE + 1];
+        loop {
+            match self.socket.recv_from(&mut frame).await {
+                Ok((size, from)) if (1..=MAX_FRAME_SIZE).contains(&size) => {
+                    frame.truncate(size);
+                    return Ok((frame, from));
+                }
+                Ok(_) => {}
+                Err(error) if is_transient(&error) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+}
+
+fn check_size(frame: &[u8]) -> io::Result<()> {
+    if frame.is_empty() || frame.len() > MAX_FRAME_SIZE {
+        return Err(io::Error::new(
+            ErrorKind::InvalidInput,
+            "invalid frame size",
+        ));
+    }
+    Ok(())
 }
 
 /// ICMP errors caused by earlier sends are unauthenticated and the peer may come back,

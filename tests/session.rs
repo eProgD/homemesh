@@ -4,11 +4,10 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};
 
 use homemesh::crypto::{Keypair, PublicKey};
-use homemesh::protocol::{Frame, FrameType, SessionConfig};
+use homemesh::protocol::{Frame, FrameType, GATEWAY_IP, Route, SessionConfig};
 use homemesh::session::{Client, ClientEvent, Gateway, GatewayEvent};
 
 const CLIENT_IP: Ipv4Addr = Ipv4Addr::new(10, 77, 0, 2);
-const GATEWAY_IP: Ipv4Addr = Ipv4Addr::new(10, 77, 0, 1);
 
 fn address(port: u16) -> SocketAddr {
     (Ipv4Addr::new(203, 0, 113, 5), port).into()
@@ -289,6 +288,32 @@ fn client_cannot_use_a_foreign_source_address() {
     let spoofed = packet(Ipv4Addr::new(10, 77, 0, 3), GATEWAY_IP, 1);
     let frame = world.client.send(&spoofed).unwrap();
     assert_eq!(world.gateway.handle(world.now, address(1), &frame), None);
+}
+
+#[test]
+fn client_reaches_only_its_permitted_networks() {
+    let mut world = World::new();
+    let mut config = config(CLIENT_IP);
+    config.routes.push(Route {
+        network: Ipv4Addr::new(192, 168, 1, 0),
+        prefix_length: 24,
+    });
+    let devices = [(world.client_keys.public, config)];
+    world.gateway = Gateway::new(world.gateway_keys.clone(), devices, world.now).unwrap();
+    world.run();
+
+    let mut reaches = |destination: [u8; 4]| {
+        let packet = packet(CLIENT_IP, destination.into(), 1);
+        let frame = world.client.send(&packet).unwrap();
+        let event = world.gateway.handle(world.now, address(1), &frame);
+        event == Some(GatewayEvent::Packet(packet))
+    };
+    assert!(reaches(GATEWAY_IP.octets()));
+    assert!(reaches([192, 168, 1, 0]));
+    assert!(reaches([192, 168, 1, 255]));
+    assert!(!reaches([192, 168, 2, 0]));
+    assert!(!reaches([10, 77, 0, 3]));
+    assert!(!reaches([8, 8, 8, 8]));
 }
 
 #[test]

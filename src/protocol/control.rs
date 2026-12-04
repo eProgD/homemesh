@@ -28,6 +28,14 @@ pub struct Route {
     pub prefix_length: u8,
 }
 
+impl Route {
+    pub fn contains(&self, address: Ipv4Addr) -> bool {
+        let host_bits = 32 - u32::from(self.prefix_length.min(32));
+        let difference = u32::from(self.network) ^ u32::from(address);
+        difference.checked_shr(host_bits).unwrap_or(0) == 0
+    }
+}
+
 /// A mandatory message that this version cannot process: the session must be closed.
 #[derive(Debug, PartialEq, Eq)]
 pub struct UnsupportedMessage;

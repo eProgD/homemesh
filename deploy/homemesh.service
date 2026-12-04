@@ -1,0 +1,22 @@
+[Unit]
+Description=HomeMesh Gateway
+Wants=network-online.target
+After=network-online.target nftables.service
+StartLimitIntervalSec=0
+
+[Service]
+# "+" runs a command as root. The Gateway itself runs as a separate user.
+ExecStartPre=+/usr/sbin/sysctl -q -w net.ipv4.ip_forward=1
+ExecStartPre=+/usr/sbin/nft -f /etc/homemesh/homemesh.nft
+ExecStart=/usr/local/bin/homemesh-gateway /etc/homemesh/gateway.toml /var/lib/homemesh/gateway.key
+Restart=always
+RestartSec=5
+
+DynamicUser=yes
+StateDirectory=homemesh
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target

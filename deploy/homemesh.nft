@@ -1,0 +1,20 @@
+# Access to the home network for VPN clients. The Gateway program has already checked
+# which networks each client may access.
+
+# Replaces the rules of a previous start.
+table ip homemesh
+delete table ip homemesh
+
+table ip homemesh {
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        # Only answers may reach clients.
+        oifname "homemesh" ct state != { established, related } drop
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        # Home devices answer the Gateway, so the router needs no route to the VPN network.
+        ip saddr 10.77.0.0/24 oifname != "homemesh" masquerade
+    }
+}

@@ -1,0 +1,14 @@
+# Networks at home that devices may access.
+routes = ["192.168.1.0/24"]
+# DNS servers for connected devices. They must be in one of the networks above.
+dns_servers = ["192.168.1.254"]
+
+# One section for each device. Restart the Gateway after a change:
+#   sudo systemctl restart homemesh
+#
+# [[device]]
+# name = "laptop"
+# key = "the public key that the client prints"
+# ip = "10.77.0.2"
+# revoked = true               # optional: the device may no longer connect
+# routes = ["192.168.1.10/32"] # optional: instead of the common networks

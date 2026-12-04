@@ -10,8 +10,8 @@ use super::channel::Channel;
 use super::{DRAIN_TIME, HANDSHAKE_TIMEOUT, MAX_SESSION_AGE};
 use crate::crypto::{Keypair, PublicKey, Responder};
 use crate::protocol::{
-    COOKIE_SIZE, ControlMessage, Frame, FrameType, MAX_PACKET_SIZE, SessionConfig, SessionId,
-    encode_frame,
+    COOKIE_SIZE, ControlMessage, Frame, FrameType, GATEWAY_IP, MAX_PACKET_SIZE, SessionConfig,
+    SessionId, encode_frame,
 };
 
 const MAX_PENDING: usize = 64;
@@ -23,7 +23,8 @@ const COOKIE_SECRET_LIFETIME: Duration = Duration::from_secs(120);
 pub enum GatewayEvent {
     /// A frame to send back to the address the datagram came from.
     Reply(Vec<u8>),
-    /// An IP packet from a client. Its source address is the client's own.
+    /// An IP packet from a client. Its source address is the client's own, and the client may
+    /// access its destination.
     Packet(Vec<u8>),
 }
 
@@ -184,8 +185,14 @@ impl Gateway {
         let confirmed = session.pending.is_none();
 
         if frame.frame_type == FrameType::Data {
-            let (source, _) = ipv4_addresses(&plaintext)?;
-            let allowed = self.addresses.get(&source) == Some(&key);
+            let (source, destination) = ipv4_addresses(&plaintext)?;
+            let config = &self.devices.get(&key)?.config;
+            let allowed = source == config.virtual_ip
+                && (destination == GATEWAY_IP
+                    || config
+                        .routes
+                        .iter()
+                        .any(|route| route.contains(destination)));
             return (confirmed && allowed).then_some(GatewayEvent::Packet(plaintext));
         }
         let reply = match ControlMessage::decode(&plaintext) {

@@ -71,7 +71,7 @@ If the client's local network has the same addresses as a home-LAN prefix, the l
 
 Route IPv4 default traffic through the Gateway. DNS must use a resolver reachable through the tunnel. IPv6 behavior must be explicit: route IPv6 through the tunnel or block IPv6 egress while full tunnel is enabled. Do not silently allow IPv6 leakage. The first version carries IPv4 only (RFC-002 section 10), so it blocks IPv6 egress in full-tunnel mode.
 
-The Gateway performs IP forwarding and NAT for Internet egress. For home-LAN access, ensure the LAN router has a return route to the VPN subnet, or use a carefully scoped NAT rule on the Gateway.
+The Gateway performs IP forwarding and NAT for Internet egress. For home-LAN access it also uses NAT, so the LAN router needs no return route, and home devices see clients under the Gateway's address. Connections can be opened only by clients: home devices and other clients cannot reach them.
 
 ## 7. System Modules
 
@@ -133,6 +133,8 @@ The Gateway maintains a device registry containing at least:
 
 Unknown or revoked devices must not be admitted.
 
+The registry is a settings file. The public key serves as the Device ID, and the protocol version is not stored, because both sides must have the same one (RFC-002 section 2). The Gateway reads the file when it starts, so a change, including a revocation, takes effect after a restart. Connected clients then reconnect by themselves.
+
 ## 9. Technology Baseline
 
 - Rust, built with Cargo.
@@ -150,6 +152,7 @@ HomeMesh/
 ├── Cargo.toml
 ├── AGENTS.md
 ├── README.md
+├── deploy/
 ├── docs/
 ├── examples/
 ├── installer/
@@ -159,16 +162,16 @@ HomeMesh/
 │   ├── crypto/
 │   ├── session/
 │   ├── transport/
-│   ├── network/
-│   ├── gateway/
+│   ├── client.rs
+│   ├── gateway.rs
 │   └── bin/
 │       ├── client/
-│       ├── gateway.rs
+│       ├── gateway/
 │       └── relay.rs
 └── tests/
 ```
 
-Modules are created when they are implemented. Platform-specific code lives in the module that needs it: the Wintun interface is in `bin/client/`.
+Modules are created when they are implemented. Platform-specific code lives in the module that needs it: the Wintun interface is in `bin/client/`, the Linux TUN interface in `bin/gateway/`. Firewall rules and the systemd service are in `deploy/`.
 
 ## 11. Development Phases
 
@@ -197,4 +200,3 @@ Modules are created when they are implemented. Platform-specific code lives in t
 - Actual home-LAN subnet and router capabilities.
 - Static versus dynamic public IPv4 and DDNS requirement.
 - DNS resolver design.
-- Gateway firewall and NAT implementation.

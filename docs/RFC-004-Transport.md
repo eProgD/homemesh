@@ -96,6 +96,8 @@ Limitations:
 
 ICMP unreachable errors reported on the socket while receiving do not close UDP Transport: they are unauthenticated and may be temporary. Peer reachability is determined by health checks (section 10.3).
 
+The Gateway serves all clients through one socket: `send` takes the client's address and `recv` returns it.
+
 UDP Transport forwards HMP frames without changing them. It does not invent a separate reliable-delivery protocol.
 
 The 1200-byte limit is a conservative starting point, not a universal path-MTU guarantee.

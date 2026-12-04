@@ -6,15 +6,13 @@ use std::process::Command;
 use std::sync::Arc;
 use std::{env, thread};
 
-use homemesh::protocol::{MAX_PACKET_SIZE, Route, SessionConfig};
+use homemesh::protocol::{MAX_PACKET_SIZE, Route, SessionConfig, VPN_PREFIX_LENGTH};
 use tokio::sync::mpsc::{Receiver, channel, error::TrySendError};
 use tun_rs::{DeviceBuilder, SyncDevice};
 
 /// A fixed identifier makes Windows remember the network between starts.
 const GUID: u128 = 0x3f0c1d5e_7a42_4b86_9d13_5c8e2b6f7a90;
 const QUEUE_SIZE: usize = 256;
-/// The VPN network is 10.77.0.0/24 (RFC-001 section 5).
-const VPN_PREFIX_LENGTH: u8 = 24;
 /// High, so that a local network with the same addresses is preferred. Otherwise the client
 /// could lose its router, or the Gateway itself when it is used at home.
 const ROUTE_METRIC: u32 = 9000;
