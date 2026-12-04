@@ -56,7 +56,7 @@ ISCC installer/homemesh.iss
 
 ### Test Gateway
 
-To test the client without a real Gateway, start one on the same computer. It prints the settings for `client.toml` and answers `ping 10.77.0.1`:
+To test the client without a real Gateway, start one on the same computer. It prints the settings for `client.toml` and answers pings to `10.77.0.1` and to an imaginary home LAN, `192.168.77.0/24`:
 
 ```sh
 cargo run --example test_gateway -- <device public key>

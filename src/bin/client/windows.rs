@@ -12,9 +12,6 @@ use serde::Deserialize;
 use crate::adapter::Adapter;
 use crate::identity;
 
-/// The VPN network is 10.77.0.0/24 (RFC-001 section 5).
-const VPN_PREFIX_LENGTH: u8 = 24;
-
 const CONFIG_TEMPLATE: &str = "\
 # Address of the HomeMesh Gateway.
 gateway = \"vpn.example.com:51900\"
@@ -84,11 +81,17 @@ fn handle(event: Event, adapter: &mut Adapter) {
     match event {
         Event::Connected(config) => {
             println!("Connected, virtual IP {}", config.virtual_ip);
-            if let Err(error) = adapter.set_address(config.virtual_ip, VPN_PREFIX_LENGTH) {
-                eprintln!("Cannot set the address of the virtual interface: {error}");
+            if let Err(error) = adapter.apply(&config) {
+                eprintln!("Cannot apply the network settings: {error}");
             }
         }
-        Event::Disconnected => println!("Connection lost, reconnecting"),
+        Event::Disconnected => {
+            println!("Connection lost, reconnecting");
+            // The servers are behind the tunnel, and names must resolve without it.
+            if let Err(error) = adapter.set_dns_servers(&[]) {
+                eprintln!("Cannot reset the DNS servers: {error}");
+            }
+        }
         Event::Error(error) => println!("Network error: {error}"),
         Event::Packet(packet) => adapter.deliver(&packet),
     }

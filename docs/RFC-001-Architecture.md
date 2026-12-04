@@ -63,6 +63,10 @@ Route only:
 
 The client's ordinary Internet traffic continues through its local network.
 
+While connected, the client uses the DNS servers sent by the Gateway for all names. If the Gateway sends none, the client's DNS settings do not change. When the connection is lost, the client returns to its local DNS servers.
+
+If the client's local network has the same addresses as a home-LAN prefix, the local network is preferred.
+
 ### 6.2 Full Tunnel
 
 Route IPv4 default traffic through the Gateway. DNS must use a resolver reachable through the tunnel. IPv6 behavior must be explicit: route IPv6 through the tunnel or block IPv6 egress while full tunnel is enabled. Do not silently allow IPv6 leakage. The first version carries IPv4 only (RFC-002 section 10), so it blocks IPv6 egress in full-tunnel mode.
